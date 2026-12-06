@@ -1161,6 +1161,7 @@
       "due": "Due {at}",
       "overdue": "Overdue",
       "closeTaskDetail": "Close task detail",
+      "openFullPage": "Open full page",
       "title": "Task detail",
       "markAsDone": "Mark '{task}' as done",
       "scrollToBottom": "Scroll to bottom",

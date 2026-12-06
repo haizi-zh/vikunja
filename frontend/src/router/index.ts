@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import {isInspectorNavigation} from '@/composables/useTaskInspector'
 import type { RouteLocation } from 'vue-router'
 import {saveLastVisited} from '@/helpers/saveLastVisited'
 import {getSensitiveParam} from '@/helpers/sensitiveQueryParams'
@@ -27,9 +28,17 @@ import UpcomingTasks from '@/views/tasks/ShowTasks.vue'
 
 import NotFoundComponent from '@/views/404.vue'
 
+// Renewed on navigation, except by the task inspector: a range moving with "now" would reload the list under it.
+const upcomingDefaults = {from: new Date(), to: getNextWeekDate()}
+
 const router = createRouter({
 	history: createWebHistory(import.meta.env.BASE_URL),
 	scrollBehavior(to, from, savedPosition) {
+		// Opening, switching or closing the task inspector must leave the list where it is
+		if (isInspectorNavigation(to, from)) {
+			return false
+		}
+
 		// If the user is using their forward/backward keys to navigate, we want to restore the scroll view
 		if (savedPosition) {
 			return savedPosition
@@ -242,8 +251,8 @@ const router = createRouter({
 			name: 'tasks.range',
 			component: UpcomingTasks,
 			props: route => ({
-				dateFrom: parseDateOrString(route.query.from as string, new Date()),
-				dateTo: parseDateOrString(route.query.to as string, getNextWeekDate()),
+				dateFrom: parseDateOrString(route.query.from as string, upcomingDefaults.from),
+				dateTo: parseDateOrString(route.query.to as string, upcomingDefaults.to),
 				showNulls: route.query.showNulls === 'true',
 				showOverdue: route.query.showOverdue === 'true',
 			}),
@@ -701,5 +710,12 @@ router.beforeEach(async (to, from) => {
 	}
 })
 
+
+router.beforeEach((to, from) => {
+	if (!isInspectorNavigation(to, from)) {
+		upcomingDefaults.from = new Date()
+		upcomingDefaults.to = getNextWeekDate()
+	}
+})
 
 export default router
