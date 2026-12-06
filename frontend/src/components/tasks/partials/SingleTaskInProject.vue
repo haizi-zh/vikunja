@@ -5,7 +5,7 @@
 	>
 		<div
 			ref="taskRoot"
-			:class="{'is-loading': isLoading}"
+			:class="{'is-loading': isLoading, 'is-inspected': isInspected}"
 			class="task loader-container single-task"
 			tabindex="-1"
 			:data-is-overdue="isOverdue || undefined"
@@ -64,6 +64,8 @@
 							ref="taskLinkRef"
 							:to="taskDetailRoute"
 							class="task-link"
+							:aria-current="isInspected ? 'true' : undefined"
+							@click.capture="openInInspector(inspector, task.id!, $event)"
 						>
 							{{ task.title }}
 						</RouterLink>
@@ -242,6 +244,7 @@ import {success} from '@/message'
 
 import {useProjects} from '@/composables/useProjects'
 import {useCurrentProject} from '@/composables/useCurrentProject'
+import {openInInspector, useTaskInspector} from '@/composables/useTaskInspector'
 import {useUpdateTaskMutation, useFavoriteTaskMutation} from '@/client/queries/taskMutations'
 import AssigneeList from '@/components/tasks/partials/AssigneeList.vue'
 import {useIntervalFn} from '@vueuse/core'
@@ -319,11 +322,13 @@ const showProjectSeparately = computed(() => !props.showProject
 
 const {currentProject} = useCurrentProject()
 
+const inspector = useTaskInspector()
+const isInspected = computed(() => inspector !== null && inspector.taskId.value === task.value.id)
+
+// Inside a project view a plain click opens the inspector instead of following this.
 const taskDetailRoute = computed(() => ({
 	name: 'task.detail',
 	params: {id: task.value.id},
-	// TODO: re-enable opening task detail in modal
-	// state: { backdropView: router.currentRoute.value.fullPath },
 }))
 
 function updateDueDate() {
@@ -446,6 +451,10 @@ defineExpose({
 
 	&:hover {
 		background-color: var(--grey-100);
+	}
+
+	&.is-inspected {
+		background-color: hsla(var(--primary-hsl), 0.12);
 	}
 
 	&:has(*:focus-visible), &:focus {

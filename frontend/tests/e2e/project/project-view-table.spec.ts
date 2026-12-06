@@ -73,7 +73,7 @@ test.describe('Project View Table', () => {
 		}
 	})
 
-	test('Should navigate to the task when the title is clicked', async ({authenticatedPage: page}) => {
+	test('Should open the task inspector when the title is clicked', async ({authenticatedPage: page}) => {
 		await createProjects(1)
 		await TaskFactory.create(5, {
 			id: '{increment}',
@@ -87,7 +87,7 @@ test.describe('Project View Table', () => {
 
 		await page.locator('.project-table table.table tbody tr').first().locator('a').first().click()
 
-		await expect(page).toHaveURL(/\/tasks\/\d+/)
+		await expect(page).toHaveURL(/\/projects\/1\/3\?task=\d+/)
 	})
 
 	test('Should respect filter query parameter from URL', async ({authenticatedPage: page}) => {

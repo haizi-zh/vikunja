@@ -15,9 +15,11 @@ import ProjectGantt from '@/components/project/views/ProjectGantt.vue'
 import ProjectTable from '@/components/project/views/ProjectTable.vue'
 import ProjectKanban from '@/components/project/views/ProjectKanban.vue'
 import ProjectInTrashNotice from '@/components/project/ProjectInTrashNotice.vue'
+import TaskInspector from '@/components/tasks/inspector/TaskInspector.vue'
 
 import {saveProjectToHistory} from '@/modules/projectHistory'
 import {useFocusAfterRemoval} from '@/composables/useFocusAfterRemoval'
+import {provideTaskInspector} from '@/composables/useTaskInspector'
 
 const props = defineProps<{
 	projectId: number,
@@ -38,6 +40,11 @@ const currentView = computed(() => {
 })
 
 const isLoadingProject = project.isPending
+
+const inspector = provideTaskInspector()
+const inspectedTaskId = computed(() => ['list', 'table'].includes(currentView.value?.view_kind ?? '')
+	? inspector.taskId.value
+	: null)
 
 watch(
 	() => [currentProject.value, props.viewId] as const,
@@ -127,5 +134,10 @@ watchEffect(() => baseStore.setCurrentProjectViewId(props.viewId))
 		:project-id="projectId"
 		:is-loading-project="isLoadingProject"
 		:view-id
+	/>
+	<TaskInspector
+		v-if="!projectInTrash && inspectedTaskId !== null"
+		:task-id="inspectedTaskId"
+		:inspector="inspector"
 	/>
 </template>

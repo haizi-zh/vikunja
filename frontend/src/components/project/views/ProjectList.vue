@@ -114,6 +114,7 @@ import Pagination from '@/components/misc/Pagination.vue'
 import SortPopup from '@/components/project/partials/SortPopup.vue'
 
 import {useTaskList} from '@/composables/useTaskList'
+import {useTaskInspector} from '@/composables/useTaskInspector'
 import {useTaskDragToProject} from '@/composables/useTaskDragToProject'
 import {useCurrentProject} from '@/composables/useCurrentProject'
 import {shouldShowTaskInListView} from '@/composables/useTaskListFiltering'
@@ -271,6 +272,15 @@ async function saveTaskPosition(e: { originalEvent?: MouseEvent, to: HTMLElement
 
 const taskRefs = ref<(InstanceType<typeof SingleTaskInProject> | null)[]>([])
 const focusedIndex = ref(-1)
+const inspector = useTaskInspector()
+
+// J/K continue from the task which was last opened, however it was opened.
+watch(() => inspector?.taskId.value, taskId => {
+	const index = tasks.value.findIndex(task => task.id === taskId)
+	if (index !== -1) {
+		focusedIndex.value = index
+	}
+}, {immediate: true})
 
 function setTaskRef(el: InstanceType<typeof SingleTaskInProject> | null, index: number) {
 	if (el === null) {
@@ -289,6 +299,12 @@ function focusTask(index: number) {
 
 	focusedIndex.value = index
 	taskRef?.focus()
+
+	// An open inspector follows the focus.
+	const taskId = tasks.value[index]?.id
+	if (taskId !== undefined && inspector && inspector.taskId.value !== null) {
+		inspector.open(taskId)
+	}
 }
 
 function handleListNavigation(e: KeyboardEvent) {

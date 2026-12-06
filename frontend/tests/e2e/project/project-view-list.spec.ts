@@ -72,7 +72,7 @@ test.describe('Project View List', () => {
 		await expect(page.locator('.subtask-nested')).toContainText('Sub multi task')
 	})
 
-	test('Should navigate to the task when the title is clicked', async ({authenticatedPage: page}) => {
+	test('Should open the task inspector when the title is clicked', async ({authenticatedPage: page}) => {
 		await createProjects(1)
 		const tasks = await TaskFactory.create(5, {
 			id: '{increment}',
@@ -82,7 +82,7 @@ test.describe('Project View List', () => {
 
 		await page.locator('.tasks .task .tasktext').filter({hasText: tasks[0].title}).first().click()
 
-		await expect(page).toHaveURL(new RegExp(`/tasks/${tasks[0].id}`))
+		await expect(page).toHaveURL(new RegExp(`/projects/1/1\\?task=${tasks[0].id}`))
 	})
 
 	test('Should mark overdue tasks with an icon, not only by color', async ({authenticatedPage: page}) => {

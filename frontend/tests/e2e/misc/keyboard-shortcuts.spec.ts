@@ -70,7 +70,7 @@ test.describe('Keyboard layouts', () => {
 		})
 		await expect(row).toBeFocused()
 		await page.keyboard.press('Enter')
-		await expect(page).toHaveURL(new RegExp(`/tasks/${task.id}`))
+		await expect(page).toHaveURL(new RegExp(`\\?task=${task.id}`))
 		const doneButton = page.locator('.button--mark-done')
 		await expect(doneButton).toBeVisible()
 		await doneButton.focus()

@@ -1,3 +1,4 @@
+import {TASK_INSPECTOR_QUERY, TASK_INSPECTOR_ROUTES} from '@/composables/useTaskInspector'
 import type {RouteLocation} from 'vue-router'
 
 import {PRIMARY_MODIFIER_KEY, SHORTCUTS} from '@/constants/shortcuts'
@@ -142,7 +143,7 @@ export const KEYBOARD_SHORTCUTS: ShortcutGroup[] = [
 	},
 	{
 		title: 'keyboardShortcuts.task.title',
-		available: (route) => route.name === 'task.detail',
+		available: (route) => route.name === 'task.detail' || (TASK_INSPECTOR_ROUTES.includes(route.name) && Boolean(route.query[TASK_INSPECTOR_QUERY])),
 		shortcuts: [
 			{
 				title: 'keyboardShortcuts.task.done',

@@ -51,7 +51,7 @@ test('a reaction added in the task detail survives navigating away and back', as
 	await page.locator('.task-view nav.subtitle a').first().click()
 	await expect(page).toHaveURL(/\/projects\/1\/\d+/)
 	await page.locator('.tasks .task').filter({hasText: task.title}).getByText(task.title, {exact: true}).click()
-	await expect(page).toHaveURL(new RegExp(`/tasks/${task.id}`))
+	await expect(page).toHaveURL(new RegExp(`\\?task=${task.id}$`))
 	for (const value of values) {
 		await expect(reactions.locator('.reaction-button').filter({hasText: value})).toBeVisible()
 	}

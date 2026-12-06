@@ -243,9 +243,15 @@
 								<tr
 									v-for="t in tasks"
 									:key="t.id"
+									:data-task-id="t.id"
+									:class="{'is-inspected': inspector?.taskId.value === t.id}"
+									@click="openFromRow(t.id, $event)"
 								>
 									<td v-if="activeColumns.index">
-										<RouterLink :to="taskDetailRoutes[t.id]">
+										<RouterLink
+											:to="taskDetailRoutes[t.id]"
+											@click.capture="openInInspector(inspector, t.id, $event)"
+										>
 											{{ getTaskIdentifier(t) }}
 										</RouterLink>
 									</td>
@@ -265,7 +271,10 @@
 									</td>
 									<td v-if="activeColumns.title">
 										<TaskGlanceTooltip :task="t">
-											<RouterLink :to="taskDetailRoutes[t.id]">
+											<RouterLink
+												:to="taskDetailRoutes[t.id]"
+												@click.capture="openInInspector(inspector, t.id, $event)"
+											>
 												{{ t.title }}
 											</RouterLink>
 										</TaskGlanceTooltip>
@@ -377,6 +386,7 @@ import { camelCase } from 'change-case'
 import {isSavedFilterProject} from '@/client/queries/projects'
 import {useProjects} from '@/composables/useProjects'
 import {useCurrentProject} from '@/composables/useCurrentProject'
+import {openInInspector, useTaskInspector} from '@/composables/useTaskInspector'
 import {PERMISSIONS as Permissions} from '@/constants/permissions'
 
 const props = defineProps<{
@@ -455,15 +465,23 @@ function setActiveColumnsSortParam() {
 		}, {})
 }
 
-// TODO: re-enable opening task detail in modal
-// const router = useRouter()
+const inspector = useTaskInspector()
+
+function openFromRow(taskId: number, event: MouseEvent) {
+	const isInteractive = event.target instanceof Element &&
+		event.target.closest('a, button, label, input, [role="button"]')
+	if (isInteractive || window.getSelection()?.toString()) {
+		return
+	}
+	openInInspector(inspector, taskId, event)
+}
+
 const taskDetailRoutes = computed(() => Object.fromEntries(
 	tasks.value.map(({id}) => ([
 		id,
 		{
 			name: 'task.detail',
 			params: {id},
-			// state: { backdropView: router.currentRoute.value.fullPath },
 		},
 	])),
 ))
@@ -481,6 +499,14 @@ const taskDetailRoutes = computed(() => Object.fromEntries(
 
 	.user {
 		margin: 0;
+	}
+}
+
+tbody tr {
+	cursor: pointer;
+
+	&.is-inspected {
+		background-color: hsla(var(--primary-hsl), 0.12);
 	}
 }
 

@@ -104,6 +104,17 @@
 			:class="{ 'is-loading': showLoading}"
 			class="spinner"
 		/>
+		<!-- Beside the page like in the project views, not inside the styles of the page holding this list. -->
+		<Teleport
+			v-if="inspector.taskId.value !== null"
+			to="#main-content"
+			defer
+		>
+			<TaskInspector
+				:task-id="inspector.taskId.value"
+				:inspector="inspector"
+			/>
+		</Teleport>
 	</div>
 </template>
 
@@ -122,6 +133,7 @@ import FancyCheckbox from '@/components/input/FancyCheckbox.vue'
 import SingleTaskInProject from '@/components/tasks/partials/SingleTaskInProject.vue'
 import DatepickerWithRange from '@/components/date/DatepickerWithRange.vue'
 import XLabel from '@/components/tasks/partials/Label.vue'
+import TaskInspector from '@/components/tasks/inspector/TaskInspector.vue'
 import {DATE_RANGES} from '@/components/date/dateRanges'
 import LlamaCool from '@/assets/llama-cool.svg?component'
 import {useAuthStore} from '@/stores/auth'
@@ -130,6 +142,7 @@ import {useLabels} from '@/composables/useLabels'
 import type {TaskFilterParams} from '@/client/queries/tasks'
 import {useTasks} from '@/composables/useTasks'
 import {useDelayedLoading} from '@/composables/useDelayedLoading'
+import {provideTaskInspector} from '@/composables/useTaskInspector'
 import type {TaskScope} from '@/client/queries/tasks'
 import {PERMISSIONS} from '@/constants/permissions'
 
@@ -153,6 +166,7 @@ const emit = defineEmits<{
 }>()
 
 const authStore = useAuthStore()
+const inspector = provideTaskInspector()
 const projectList = useProjects()
 const {getLabelById} = useLabels()
 

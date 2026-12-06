@@ -83,7 +83,8 @@ test.describe('Task Bucket Select', () => {
 
 		await page.goto(`/projects/${projects[0].id}/${views[0].id}`)
 		await page.locator('.tasks .task').filter({hasText: tasks[0].title}).click()
-		await expect(page).toHaveURL(new RegExp(`/tasks/${tasks[0].id}`))
+		await expect(page).toHaveURL(new RegExp(`\\?task=${tasks[0].id}$`))
+		await expect(page.locator('.task-view .subtitle')).toBeVisible()
 
 		await expect(page.locator('.task-view .subtitle .bucket-name')).not.toBeVisible()
 	})
@@ -147,7 +148,8 @@ test.describe('Task Bucket Select', () => {
 
 			await page.goto(`/projects/${project.id}/${listView.id}`)
 			await page.locator('.tasks .task').filter({hasText: task.title}).click()
-			await expect(page).toHaveURL(new RegExp(`/tasks/${task.id}`))
+			await expect(page).toHaveURL(new RegExp(`\\?task=${task.id}$`))
+			await expect(page.locator('.task-view .subtitle')).toBeVisible()
 
 			await expect(page.locator('.task-view .subtitle .bucket-name')).not.toBeVisible()
 		})
