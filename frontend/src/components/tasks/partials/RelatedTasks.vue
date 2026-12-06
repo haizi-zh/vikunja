@@ -125,8 +125,9 @@
 							@update:modelValue="toggleTaskDone({...task, done: $event})"
 						/>
 						<RouterLink
-							:to="{ name: route.name as string, params: { id: task.id }, state: { backdropView: route.fullPath } }"
+							:to="getTaskRoute(task.id!)"
 							:class="{ 'is-strikethrough': task.done}"
+							@click.capture="openInInspector(inspector, task.id!, $event)"
 						>
 							<span
 								v-if="task.project_id !== projectId"
@@ -206,6 +207,7 @@ import QuickAddMagic from '@/components/tasks/partials/QuickAddMagic.vue'
 import {error, success} from '@/message'
 import {useQuickAddTask} from '@/composables/useQuickAddTask'
 import {useProjects} from '@/composables/useProjects'
+import {openInInspector, useTaskInspector} from '@/composables/useTaskInspector'
 import {useAuthStore} from '@/stores/auth'
 import {playPopSound} from '@/helpers/playPop'
 
@@ -225,6 +227,15 @@ const updateTask = useUpdateTaskMutation()
 const projectList = useProjects()
 const authStore = useAuthStore()
 const route = useRoute()
+const inspector = useTaskInspector()
+
+function getTaskRoute(id: number) {
+	// Beside a list the click switches the inspector, so the link itself leads to the full page.
+	if (inspector) {
+		return {name: 'task.detail', params: {id}}
+	}
+	return {name: route.name as string, params: {id}, state: {backdropView: route.fullPath}}
+}
 const {t} = useI18n({useScope: 'global'})
 
 type TaskRelation = {kind: IRelationKind, task: ITask}

@@ -6,6 +6,7 @@
 		:class="{
 			'is-loading': taskBusy || (!visible && !hasTrashNotice),
 			'is-modal': isModal,
+			'is-panel': inPanel,
 		}"
 	>
 		<div
@@ -35,7 +36,7 @@
 			class="task-view"
 		>
 			<BaseButton
-				v-if="!isModal"
+				v-if="!isModal && !inPanel"
 				class="back-button mbs-2"
 				@click="goBack()"
 			>
@@ -59,7 +60,7 @@
 					:key="p.id"
 				>
 					<a
-						v-if="typeof router.options.history.state.back === 'string' && router.options.history.state.back.includes('/projects/'+p.id+'/')"
+						v-if="!inPanel && typeof router.options.history.state.back === 'string' && router.options.history.state.back.includes('/projects/'+p.id+'/')"
 						v-shortcut="p.id === project?.id ? SHORTCUTS.taskDetail.openProject : ''"
 						@click="router.back()"
 					>
@@ -85,8 +86,21 @@
 
 			<ChecklistSummary :task="task" />
 
+			<!-- The panel's other actions sit below the fields, too far down for the most common one -->
+			<XButton
+				v-if="inPanel && canWrite"
+				v-shortcut="SHORTCUTS.taskDetail.done"
+				:class="{'is-pending': !task.done}"
+				class="button--mark-done panel-mark-done"
+				icon="check-double"
+				variant="secondary"
+				@click="toggleTaskDone()"
+			>
+				{{ task.done ? $t('task.detail.undone') : $t('task.detail.done') }}
+			</XButton>
+
 			<!-- Content and buttons -->
-			<div class="columns mbs-2">
+			<div class="columns task-columns mbs-2">
 				<!-- Content -->
 				<div
 					:class="{'is-two-thirds': canWrite}"
@@ -159,7 +173,7 @@
 										@closeOnChange="saveTask()"
 									/>
 									<BaseButton
-										v-if="task.due_date && canWrite"
+										v-if="dueDateInput && canWrite"
 										class="remove"
 										:aria-label="$t('task.detail.removeDueDate')"
 										@click="() => {task.due_date = '';saveTask()}"
@@ -215,7 +229,7 @@
 										@closeOnChange="saveTask()"
 									/>
 									<BaseButton
-										v-if="task.start_date && canWrite"
+										v-if="startDateInput && canWrite"
 										class="remove"
 										:aria-label="$t('task.detail.removeStartDate')"
 										@click="() => {task.start_date = '';saveTask()}"
@@ -250,7 +264,7 @@
 										@closeOnChange="saveTask()"
 									/>
 									<BaseButton
-										v-if="task.end_date && canWrite"
+										v-if="endDateInput && canWrite"
 										class="remove"
 										:aria-label="$t('task.detail.removeEndDate')"
 										@click="() => {task.end_date = '';saveTask()}"
@@ -402,7 +416,7 @@
 					<!-- Related Tasks -->
 					<div
 						v-if="activeFields.relatedTasks"
-						class="content details mbe-0"
+						class="content details related-tasks-section mbe-0"
 					>
 						<h2 class="task-section-title">
 							<span class="icon is-grey">
@@ -423,7 +437,7 @@
 					<!-- Move Task -->
 					<div
 						v-if="activeFields.moveProject"
-						class="content details"
+						class="content details move-project"
 					>
 						<h2 class="task-section-title">
 							<span class="icon is-grey">
@@ -463,6 +477,7 @@
 				>
 					<template v-if="canWrite">
 						<XButton
+							v-if="!inPanel"
 							v-shortcut="SHORTCUTS.taskDetail.done"
 							:class="{'is-pending': !task.done}"
 							class="button--mark-done"
@@ -628,12 +643,15 @@
 					</template>
 
 					<!-- Created / Updated [by] -->
-					<CreatedUpdated :task="task" />
+					<CreatedUpdated
+						v-if="!inPanel"
+						:task="task"
+					/>
 				</div>
 			</div>
 			<!-- Created / Updated [by] -->
 			<CreatedUpdated
-				v-if="!canWrite && !isModal"
+				v-if="inPanel || (!canWrite && !isModal)"
 				:task="task"
 			/>
 		</div>
@@ -657,6 +675,7 @@ import {useRouter, useRoute, type RouteLocation, onBeforeRouteLeave} from 'vue-r
 import {useI18n} from 'vue-i18n'
 import {unrefElement, useDebounceFn, useElementSize, useIntersectionObserver, useMutationObserver} from '@vueuse/core'
 import {klona} from 'klona/lite'
+import isEqual from 'fast-deep-equal'
 
 import {useTask} from '@/composables/useTask'
 import {getHexColor} from '@/helpers/task'
@@ -732,10 +751,13 @@ import {useFocusAfterRemoval} from '@/composables/useFocusAfterRemoval'
 const props = defineProps<{
 	taskId: number,
 	backdropView?: RouteLocation['fullPath'],
+	// Shown beside a task list, which stays the page: nothing here may navigate it away or re-target it.
+	inPanel?: boolean,
 }>()
 
-defineEmits<{
+const emit = defineEmits<{
 	'close': [],
+	'openTask': [taskId: number],
 }>()
 
 const router = useRouter()
@@ -774,19 +796,24 @@ const taskQuery = useTask(
 )
 const task = ref(createTaskDraft())
 
+const draftFields = [
+	'priority',
+	'percent_done',
+	'due_date',
+	'start_date',
+	'end_date',
+	'reminders',
+	'repeat_after',
+	'repeat_mode',
+] as const
+
 // Only fields edited here stay local; the rest follows the cache.
-function followServerFields(loaded: ITask) {
-	const {priority, percent_done, due_date, start_date, end_date, reminders, repeat_after, repeat_mode} = task.value
+function followServerFields(loaded: ITask, previous: ITask) {
+	const before = createTaskDraft(klona(previous))
+	const edited = draftFields.filter(field => !isEqual(task.value[field], before[field]))
 	task.value = {
 		...createTaskDraft(klona(loaded)),
-		priority,
-		percent_done,
-		due_date,
-		start_date,
-		end_date,
-		reminders,
-		repeat_after,
-		repeat_mode,
+		...Object.fromEntries(edited.map(field => [field, task.value[field]])),
 	}
 }
 
@@ -839,9 +866,16 @@ const taskTitle = computed(() => {
 	if (trashedProject.value) return t('trash.title')
 	return trashedTask.value ? t('trash.taskInTrashTitle') : task.value.title
 })
-useTitle(taskTitle)
+ 
+if (!props.inPanel) {
+	useTitle(taskTitle)
+}
 
 const lastProject = computed(() => {
+	if (props.inPanel) {
+		return null
+	}
+
 	const backRoute = router.options.history.state?.back
 	if (!backRoute || typeof backRoute !== 'string') {
 		return null
@@ -860,7 +894,7 @@ const lastProject = computed(() => {
 const lastProjectOrTaskProject = computed(() => lastProject.value ?? project.value)
 
 onBeforeRouteLeave(async () => {
-	if (taskNotFound.value) {
+	if (props.inPanel || taskNotFound.value) {
 		return
 	}
 
@@ -1044,6 +1078,29 @@ function setActiveFields() {
 	activeFields.repeatAfter = (task.value.repeat_after ?? 0) > 0
 		|| task.value.repeat_mode !== TASK_REPEAT_MODES.REPEAT_MODE_DEFAULT
 	activeFields.startDate = Boolean(parseDateOrNull(task.value.start_date))
+	showPanelFields()
+}
+
+// The panel is for quick editing, so the common fields don't have to be added first.
+function showPanelFields() {
+	if (!props.inPanel) {
+		return
+	}
+
+	activeFields.dueDate = true
+	activeFields.startDate = true
+	activeFields.priority = true
+	activeFields.labels = true
+	activeFields.moveProject ||= canWrite.value
+}
+
+// Unlike setActiveFields this never hides a field which was just added and is still empty.
+function revealFilledFields() {
+	const shown = {...activeFields}
+	setActiveFields()
+	for (const field of Object.keys(shown) as FieldType[]) {
+		activeFields[field] ||= shown[field]
+	}
 }
 
 watch(taskQuery.task, async (loaded, previous) => {
@@ -1052,12 +1109,14 @@ watch(taskQuery.task, async (loaded, previous) => {
 		seedTask(loaded)
 		setActiveFields()
 	} else {
-		followServerFields(loaded)
+		followServerFields(loaded, previous)
+		// Edits made in the list beside the panel can fill a field which is still hidden.
+		if (props.inPanel) revealFilledFields()
 	}
 	if (loaded.is_unread) markTaskRead.mutateAsync(loaded.id).catch(() => {})
 	if (lastProject.value) baseStore.setCurrentProjectIfNotSet(lastProject.value)
 	await nextTick()
-	if (loaded.id !== previous?.id) scrollToHeading()
+	if (loaded.id !== previous?.id && !props.inPanel) scrollToHeading()
 	resolveScrollContainer()
 	updateScrollable()
 	visible.value = true
@@ -1065,6 +1124,10 @@ watch(taskQuery.task, async (loaded, previous) => {
 watch(taskLoadError, loadError => {
 	switch (loadError?.action) {
 		case 'notFound':
+			if (props.inPanel) {
+				emit('close')
+				break
+			}
 			router.replace({name: 'not-found'})
 			break
 		case 'report':
@@ -1185,8 +1248,26 @@ useTaskDetailShortcuts({
 	onDoneAndBack: markDoneAndGoBack,
 })
 
+function showDeletedToast(id: number) {
+	success({message: t('task.detail.deleteSuccess')}, [{
+		title: t('task.undo'),
+		callback: () => restoreTaskMutation.mutate(id),
+	}], {takeFocus: true})
+}
+
 async function deleteTask() {
 	const id = task.value.id!
+	if (props.inPanel) {
+		try {
+			await deleteTaskMutation.mutateAsync(id)
+		} catch {
+			return
+		}
+		emit('close')
+		showDeletedToast(id)
+		return
+	}
+
 	const projectId = task.value.project_id
 	let viewId: number | undefined
 	try {
@@ -1210,10 +1291,7 @@ async function deleteTask() {
 			name: 'project.index',
 			params: {projectId},
 		})
-	success({message: t('task.detail.deleteSuccess')}, [{
-		title: t('task.undo'),
-		callback: () => restoreTaskMutation.mutate(id),
-	}], {takeFocus: true})
+	showDeletedToast(id)
 }
 
 async function toggleTaskDone() {
@@ -1248,6 +1326,10 @@ async function markDoneAndGoBack() {
 }
 
 function goBack() {
+	if (props.inPanel) {
+		emit('close')
+		return
+	}
 	if (lastProject.value) {
 		router.back()
 		return
@@ -1263,7 +1345,9 @@ async function changeProject(project: ProjectResponse | null) {
 		...task.value,
 		project_id: project.id,
 	})
-	baseStore.setCurrentProject(project)
+	if (!props.inPanel) {
+		baseStore.setCurrentProject(project)
+	}
 }
 
 function toggleSubscription(subscribed: boolean) {
@@ -1279,6 +1363,10 @@ async function duplicateCurrentTask() {
 	const duplicatedTask = await duplicateTask.mutateAsync(task.value.id!)
 	if (duplicatedTask) {
 		success({message: t('task.detail.duplicateSuccess')})
+		if (props.inPanel) {
+			emit('openTask', duplicatedTask.id!)
+			return
+		}
 		router.push({
 			name: 'task.detail',
 			params: {id: duplicatedTask.id},
@@ -1502,6 +1590,22 @@ h2 .button {
 	}
 }
 
+// bright brand green with fixed dark text passes contrast in both themes
+.button--mark-done {
+	background-color: transparent;
+	box-shadow: none;
+
+	&.is-pending {
+		background-color: var(--success);
+		color: hsl(215, 27.9%, 16.9%);
+
+		&:hover,
+		&:focus {
+			filter: brightness(1.05);
+		}
+	}
+}
+
 .action-buttons {
 	@media screen and (min-width: $tablet) {
 		position: sticky;
@@ -1516,22 +1620,6 @@ h2 .button {
 
 		&.has-light-text {
 			color: var(--white);
-		}
-
-		&.button--mark-done {
-			background-color: transparent;
-			box-shadow: none;
-
-			// bright brand green with fixed dark text passes contrast in both themes
-			&.is-pending {
-				background-color: var(--success);
-				color: hsl(215, 27.9%, 16.9%);
-
-				&:hover,
-				&:focus {
-					filter: brightness(1.05);
-				}
-			}
 		}
 	}
 }
@@ -1557,6 +1645,80 @@ h2 .button {
 
 .checklist-summary {
 	padding-inline-start: .25rem;
+}
+
+// Bulma's columns follow the viewport width, but the panel is narrow on any screen.
+.is-panel {
+	.task-view {
+		padding: .5rem 1rem 1rem;
+	}
+
+	.panel-mark-done {
+		min-block-size: 2.75rem;
+	}
+
+	.task-columns {
+		display: flex;
+		flex-direction: column;
+		margin-inline: 0;
+
+		> .column {
+			inline-size: 100%;
+			padding-inline: 0;
+		}
+	}
+
+	// Dissolved so the actions can sit between the common fields and the long sections.
+	.detail-content {
+		display: contents;
+
+		> .attachments,
+		> .time-tracking,
+		> .related-tasks-section,
+		> .comments-container,
+		> .content-bottom-marker {
+			order: 2;
+		}
+
+		> .move-project {
+			order: -1;
+
+			.task-section-title {
+				font-size: 1rem;
+				color: var(--grey-400);
+				margin-block-end: .25rem;
+			}
+		}
+	}
+
+	.details.columns {
+		display: flex;
+
+		> .column {
+			flex: 1 1 50%;
+		}
+	}
+
+	.action-buttons {
+		position: static;
+		order: 1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: .25rem;
+		padding-block: 0 1rem;
+
+		.button {
+			inline-size: auto;
+			block-size: auto;
+			min-block-size: 2rem;
+			margin: 0;
+			font-size: .7rem;
+		}
+
+		.action-heading {
+			display: none;
+		}
+	}
 }
 
 .detail-content {
