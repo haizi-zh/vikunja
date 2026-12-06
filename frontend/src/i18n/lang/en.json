@@ -1159,6 +1159,7 @@
       "belongsToProject": "This task belongs to project '{project}'",
       "back": "Back to project",
       "due": "Due {at}",
+      "startsAt": "Starts {at}",
       "overdue": "Overdue",
       "closeTaskDetail": "Close task detail",
       "openFullPage": "Open full page",

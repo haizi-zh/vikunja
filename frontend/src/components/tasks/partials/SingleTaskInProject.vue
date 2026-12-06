@@ -32,7 +32,7 @@
 			/>
 
 			<div
-				:class="{ 'done': task.done, 'show-project': showProject && project}"
+				:class="{ 'done': task.done, 'not-started': isNotStarted, 'show-project': showProject && project}"
 				class="tasktext"
 			>
 				<span>
@@ -85,6 +85,15 @@
 					class="mis-1"
 					:inline="true"
 				/>
+
+				<time
+					v-if="isNotStarted"
+					v-tooltip="formatDateLong(task.start_date)"
+					:datetime="formatISO(task.start_date)"
+					class="start-date is-italic"
+				>
+					{{ $t('task.detail.startsAt', {at: formatDateSince(task.start_date)}) }}
+				</time>
 
 				<Popup
 					v-if="task.due_date && +new Date(task.due_date) > 0"
@@ -239,7 +248,7 @@ import ColorBubble from '@/components/misc/ColorBubble.vue'
 import Popup from '@/components/misc/Popup.vue'
 
 
-import {formatDisplayDate, formatISO, formatDateLong} from '@/helpers/time/formatDate'
+import {formatDisplayDate, formatISO, formatDateLong, formatDateSince} from '@/helpers/time/formatDate'
 import {success} from '@/message'
 
 import {useProjects} from '@/composables/useProjects'
@@ -353,6 +362,12 @@ const isOverdue = computed(() => (
 	task.value.due_date !== null &&
 	new Date(task.value.due_date ?? 0).getTime() > 0 &&
 	new Date(task.value.due_date ?? 0).getTime() <= now.value.getTime()
+))
+
+const isNotStarted = computed(() => (
+	!task.value.done &&
+	!!task.value.start_date &&
+	new Date(task.value.start_date).getTime() > now.value.getTime()
 ))
 
 let oldTask: ITask
@@ -504,6 +519,13 @@ defineExpose({
 		}
 	}
 
+	.start-date {
+		display: inline-block;
+		margin-inline-start: 5px;
+		color: var(--grey-500);
+		white-space: nowrap;
+	}
+
 	&[data-is-overdue] .dueDate {
 		color: var(--danger-text);
 	}
@@ -609,6 +631,11 @@ defineExpose({
 	.tasktext.done {
 		text-decoration: line-through;
 		color: var(--grey-500);
+	}
+
+	.tasktext.not-started .task-link {
+		color: var(--grey-400);
+		opacity: .6;
 	}
 
 	span.parent-tasks {
